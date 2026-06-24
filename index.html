@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Говорящее лицо — экзаменатор</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ЛЕВО: лицо -->
+  <section class="stage">
+    <div class="badge" id="badge">…</div>
+
+    <div class="face-wrap">
+      <div class="face-bob" id="faceBob">
+        <svg id="face" viewBox="0 0 400 420" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <radialGradient id="skin" cx="42%" cy="38%" r="75%">
+              <stop offset="0%" stop-color="#ffe0c4"/>
+              <stop offset="60%" stop-color="#ffc79a"/>
+              <stop offset="100%" stop-color="#f3a874"/>
+            </radialGradient>
+            <radialGradient id="cheek" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ff9f8a" stop-opacity=".55"/>
+              <stop offset="100%" stop-color="#ff9f8a" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+
+          <ellipse cx="200" cy="215" rx="150" ry="160" fill="url(#skin)"/>
+          <ellipse cx="55"  cy="220" rx="20" ry="30" fill="url(#skin)"/>
+          <ellipse cx="345" cy="220" rx="20" ry="30" fill="url(#skin)"/>
+
+          <circle cx="130" cy="265" r="34" fill="url(#cheek)"/>
+          <circle cx="270" cy="265" r="34" fill="url(#cheek)"/>
+
+          <path id="browL" d="M108 150 Q150 132 188 150" stroke="#7a4a2b" stroke-width="11" fill="none" stroke-linecap="round"/>
+          <path id="browR" d="M212 150 Q250 132 292 150" stroke="#7a4a2b" stroke-width="11" fill="none" stroke-linecap="round"/>
+
+          <g id="eyeL">
+            <ellipse cx="148" cy="195" rx="30" ry="24" fill="#fff"/>
+            <circle id="pupilL" cx="148" cy="197" r="13" fill="#3a2a20"/>
+            <circle cx="153" cy="192" r="4" fill="#fff"/>
+            <ellipse id="lidL" cx="148" cy="195" rx="32" ry="26" fill="url(#skin)" class="lid"/>
+          </g>
+          <g id="eyeR">
+            <ellipse cx="252" cy="195" rx="30" ry="24" fill="#fff"/>
+            <circle id="pupilR" cx="252" cy="197" r="13" fill="#3a2a20"/>
+            <circle cx="257" cy="192" r="4" fill="#fff"/>
+            <ellipse id="lidR" cx="252" cy="195" rx="32" ry="26" fill="url(#skin)" class="lid"/>
+          </g>
+
+          <path d="M200 210 Q192 250 200 262 Q208 258 210 252" stroke="#d98a55" stroke-width="6" fill="none" stroke-linecap="round"/>
+
+          <path id="mouthInner" d="" fill="#7a2b30"/>
+          <path id="tongue" d="" fill="#e36b6b"/>
+          <path id="teeth" d="" fill="#fff"/>
+          <path id="mouthLip" d="" stroke="#c0613f" stroke-width="6" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="status-line" id="statusLine">Добавь текст и нажми «Начать опрос»</div>
+    </div>
+  </section>
+
+  <!-- ПРАВО: панель -->
+  <section class="panel">
+    <h1>🎓 Говорящее лицо — экзаменатор</h1>
+    <p class="sub">Дай текст — лицо будет <b>спрашивать тебя по нему</b>. Ошибся — задаст наводящий вопрос; ошибся снова — назовёт правильный ответ и спросит дальше.</p>
+
+    <div id="keyBox" class="keybox" style="display:none">
+      <label class="lbl">Ключ Claude (нужен один раз — сохранится)</label>
+      <div class="row">
+        <input id="keyInput" type="password" placeholder="sk-ant-...">
+        <button id="keySave" class="primary">Сохранить</button>
+      </div>
+      <span id="keyState" class="muted"></span>
+    </div>
+
+    <label class="lbl">Текст-информация (по нему лицо задаёт вопросы)</label>
+    <textarea id="info" rows="5" placeholder="Например: Солнечная система состоит из Солнца и восьми планет. Самая большая планета — Юпитер. Земля — третья планета от Солнца. Свет от Солнца идёт до Земли около восьми минут."></textarea>
+    <div class="row">
+      <button id="start" class="primary">Начать опрос</button>
+      <span id="startState" class="muted"></span>
+    </div>
+
+    <div class="controls">
+      <label class="chk"><input type="checkbox" id="ttsOn" checked> Озвучка</label>
+    </div>
+
+    <div id="chat" class="chat"></div>
+
+    <div class="inputbar">
+      <input id="msg" type="text" placeholder="Твой ответ…" autocomplete="off">
+      <button id="mic" class="mic" title="Ответить голосом">🎤</button>
+      <button id="send" class="primary">▶</button>
+      <button id="skip" class="ghost" title="Следующий вопрос">⏭</button>
+    </div>
+    <p class="hint">Отвечай голосом (🎤) или текстом. Кнопка ⏭ — пропустить вопрос. Вопрос не по теме лицо не задаёт — оно спрашивает только по твоему тексту.</p>
+  </section>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
