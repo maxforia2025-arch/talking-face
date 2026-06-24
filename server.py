@@ -118,8 +118,17 @@ def _llm_text(system, user):
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=60) as r:
-        data = json.loads(r.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        # Anthropic кладёт настоящую причину в тело ответа — достаём её
+        try:
+            err = json.loads(e.read().decode("utf-8"))
+            msg = (err.get("error") or {}).get("message") or err.get("message") or str(e)
+        except Exception:
+            msg = str(e)
+        raise RuntimeError(f"{e.code}: {msg}")
     return "".join(
         p.get("text", "") for p in data.get("content", []) if p.get("type") == "text"
     ).strip()
