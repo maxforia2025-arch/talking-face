@@ -53,10 +53,34 @@ def _load_env():
 
 _load_env()
 
+# Провайдер «мозга»: ollama (локально, бесплатно) или anthropic (Claude по ключу)
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "ollama").strip().lower()
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:7b").strip()
+
 ANTHROPIC_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
 LLM_MODEL = os.environ.get("LLM_MODEL", "claude-opus-4-8").strip()
 APP_PASSWORD = os.environ.get("APP_PASSWORD", "").strip()  # если задан — нужен вход
 _sdk_client = None
+
+
+def current_model():
+    return OLLAMA_MODEL if LLM_PROVIDER == "ollama" else LLM_MODEL
+
+
+def _ollama_alive():
+    try:
+        with urllib.request.urlopen(OLLAMA_URL + "/api/tags", timeout=2) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def brain_ready():
+    """Готов ли движок отвечать."""
+    if LLM_PROVIDER == "ollama":
+        return _ollama_alive()
+    return bool(ANTHROPIC_KEY)
 
 
 def _init_client():
@@ -97,7 +121,40 @@ def set_key(key):
 # ----------------------------------------------------------------------------
 # Вызов Claude
 # ----------------------------------------------------------------------------
+def _ollama_text(system, user):
+    body = json.dumps(
+        {
+            "model": OLLAMA_MODEL,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "stream": False,
+            "format": "json",
+            "options": {"temperature": 0.4},
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        OLLAMA_URL + "/api/chat",
+        data=body,
+        headers={"content-type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except urllib.error.URLError as e:
+        raise RuntimeError(
+            "Локальная модель (Ollama) недоступна — запущена ли она? "
+            + str(getattr(e, "reason", e))
+        )
+    return (data.get("message") or {}).get("content", "").strip()
+
+
 def _llm_text(system, user):
+    if LLM_PROVIDER == "ollama":
+        return _ollama_text(system, user)
+
     messages = [{"role": "user", "content": user}]
     if _sdk_client is not None:
         resp = _sdk_client.messages.create(
@@ -209,7 +266,7 @@ def make_question(text, asked):
     text = (text or "").strip()
     if not text:
         return {"error": "empty_text"}
-    if not ANTHROPIC_KEY:
+    if LLM_PROVIDER == "anthropic" and not ANTHROPIC_KEY:
         return {"error": "need_key"}
     try:
         q = smart_question(text, asked or [])
@@ -221,7 +278,7 @@ def make_question(text, asked):
 
 
 def check_answer(text, question, ref, user_answer, attempt):
-    if not ANTHROPIC_KEY:
+    if LLM_PROVIDER == "anthropic" and not ANTHROPIC_KEY:
         return {"error": "need_key"}
     try:
         r = smart_check((text or "").strip(), question, ref, user_answer, int(attempt or 1))
@@ -314,10 +371,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             self._serve_file("index.html")
         elif self.path == "/api/status":
+            ready = brain_ready()
             self._send(
                 200,
                 json.dumps(
-                    {"smart": bool(ANTHROPIC_KEY), "model": LLM_MODEL if ANTHROPIC_KEY else None}
+                    {
+                        "smart": ready,
+                        "provider": LLM_PROVIDER,
+                        "model": current_model() if ready else None,
+                    }
                 ),
             )
         else:
@@ -379,11 +441,14 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 def main():
     print("=" * 56)
-    print("  Говорящее лицо — экзаменатор (умный режим, Claude)")
-    print(f"  Ключ:  {'есть' if ANTHROPIC_KEY else 'НЕТ — вставь в приложении / env'}")
+    print("  Говорящее лицо — экзаменатор")
+    if LLM_PROVIDER == "ollama":
+        print(f"  Движок: Ollama (локально, бесплатно) · {OLLAMA_MODEL}")
+        print(f"  Ollama: {'работает ✅' if _ollama_alive() else 'НЕ запущена ❌'}")
+    else:
+        print(f"  Движок: Claude · {LLM_MODEL}")
+        print(f"  Ключ:  {'есть' if ANTHROPIC_KEY else 'НЕТ — вставь в приложении / env'}")
     print(f"  Пароль входа: {'включён 🔒' if APP_PASSWORD else 'выключен (открытый доступ)'}")
-    if ANTHROPIC_KEY:
-        print(f"  Модель: {LLM_MODEL}")
     print(f"  Слушаю:  http://{HOST}:{PORT}")
     print("  Остановить: Ctrl+C")
     print("=" * 56)

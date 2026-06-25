@@ -145,12 +145,19 @@
 
   // ================= КЛЮЧ =================
   let hasKey = false;
-  function setKeyUI(smart, model) {
-    hasKey = !!smart;
-    if (smart) {
-      badge.textContent = "Умный режим · " + (model || "Claude");
+  function setMode(s) {
+    s = s || {};
+    hasKey = !!s.smart;
+    const ollama = s.provider === "ollama";
+    if (s.smart) {
+      badge.textContent = (ollama ? "Локальная модель · " : "Умный режим · ") + (s.model || (ollama ? "Ollama" : "Claude"));
       badge.className = "badge smart";
       keyBox.style.display = "none";
+    } else if (ollama) {
+      badge.textContent = "Ollama не запущена";
+      badge.className = "badge local";
+      keyBox.style.display = "none";
+      statusLine.textContent = "Запусти Ollama, чтобы лицо заработало";
     } else {
       badge.textContent = "Нужен ключ Claude";
       badge.className = "badge local";
@@ -163,7 +170,7 @@
     keyState.textContent = "сохраняю…"; keyState.style.color = "var(--muted)";
     try {
       const r = await (await fetch("/api/key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k }) })).json();
-      if (r.ok) { keyInput.value = ""; keyState.textContent = ""; setKeyUI(true, null); refreshStatus(); }
+      if (r.ok) { keyInput.value = ""; keyState.textContent = ""; refreshStatus(); }
       else { keyState.textContent = "не принят"; keyState.style.color = "var(--warn)"; }
     } catch (_) { keyState.textContent = "ошибка"; keyState.style.color = "var(--warn)"; }
   });
@@ -263,8 +270,8 @@
   // ================= СТАТУС =================
   function refreshStatus() {
     fetch("/api/status").then((r) => r.json())
-      .then((s) => setKeyUI(s.smart, s.model))
-      .catch(() => setKeyUI(false, null));
+      .then(setMode)
+      .catch(() => setMode({ smart: false, provider: "ollama" }));
   }
   refreshStatus();
 })();
